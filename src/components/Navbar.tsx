@@ -1,12 +1,44 @@
 import { useState } from "react";
-import { Menu, X, Waves, LogOut } from "lucide-react";
+import { Menu, X, Waves, LogOut, Upload, Camera } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { uploadProfilePicture } from "../lib/storageService";
+import { useToast } from "../hooks/use-toast";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [profilePicture, setProfilePicture] = useState<string | null>(null);
   const { user, logout } = useAuth();
+  const { toast } = useToast();
+
+  const handleProfilePictureUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file || !user?.id) return;
+
+    setUploading(true);
+    try {
+      const publicUrl = await uploadProfilePicture(file, user.id);
+      setProfilePicture(publicUrl);
+      toast({
+        title: "Success",
+        description: "Profile picture uploaded successfully!",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to upload image";
+      toast({
+        title: "Error",
+        description: message,
+        variant: "destructive",
+      });
+      console.error("Upload error:", error);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const navLinks = [
     { href: "#home", label: "Home" },
@@ -79,8 +111,49 @@ const Navbar = () => {
                     />
                     
                     {/* Modal */}
-                    <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-lg shadow-lg p-6 w-80 z-50 animate-fade-in">
+                    <div className="absolute top-full right-0 mt-2 bg-card border border-border rounded-lg shadow-lg p-6 w-96 z-50 animate-fade-in">
                       <h3 className="text-lg font-semibold text-foreground mb-4">Profile</h3>
+                      
+                      {/* Profile Picture Section */}
+                      <div className="mb-6 pb-6 border-b border-border">
+                        <div className="flex items-center gap-4">
+                          <div className="relative">
+                            {profilePicture ? (
+                              <img
+                                src={profilePicture}
+                                alt="Profile"
+                                className="h-20 w-20 rounded-full object-cover border-2 border-accent"
+                              />
+                            ) : (
+                              <div className="h-20 w-20 rounded-full bg-muted border-2 border-accent flex items-center justify-center">
+                                <Camera className="h-8 w-8 text-muted-foreground" />
+                              </div>
+                            )}
+                            <label
+                              htmlFor="profile-picture"
+                              className="absolute bottom-0 right-0 p-1.5 bg-accent text-accent-foreground rounded-full hover:bg-accent/90 transition-all cursor-pointer shadow-md"
+                            >
+                              <Upload className="h-4 w-4" />
+                            </label>
+                          </div>
+                          <div className="flex-1">
+                            <input
+                              id="profile-picture"
+                              type="file"
+                              accept="image/*"
+                              onChange={handleProfilePictureUpload}
+                              disabled={uploading}
+                              className="hidden"
+                            />
+                            <p className="text-sm text-muted-foreground">
+                              {uploading ? "Uploading..." : "Click the camera icon to upload a profile picture"}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Max 5MB • JPG, PNG, WebP, GIF
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                       
                       <div className="space-y-3 mb-6 border-b border-border pb-6">
                         <div className="flex justify-between">
@@ -175,6 +248,43 @@ const Navbar = () => {
                   {/* Mobile Profile Modal */}
                   {showProfile && (
                     <div className="mt-3 bg-card border border-border rounded-lg p-4 space-y-4">
+                      {/* Profile Picture Section */}
+                      <div className="pb-4 border-b border-border">
+                        <div className="flex items-center gap-3">
+                          <div className="relative">
+                            {profilePicture ? (
+                              <img
+                                src={profilePicture}
+                                alt="Profile"
+                                className="h-16 w-16 rounded-full object-cover border-2 border-accent"
+                              />
+                            ) : (
+                              <div className="h-16 w-16 rounded-full bg-muted border-2 border-accent flex items-center justify-center">
+                                <Camera className="h-6 w-6 text-muted-foreground" />
+                              </div>
+                            )}
+                            <label
+                              htmlFor="mobile-profile-picture"
+                              className="absolute bottom-0 right-0 p-1 bg-accent text-accent-foreground rounded-full hover:bg-accent/90 transition-all cursor-pointer shadow-md"
+                            >
+                              <Upload className="h-3.5 w-3.5" />
+                            </label>
+                          </div>
+                          <div className="flex-1">
+                            <input
+                              id="mobile-profile-picture"
+                              type="file"
+                              accept="image/*"
+                              onChange={handleProfilePictureUpload}
+                              disabled={uploading}
+                              className="hidden"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              {uploading ? "Uploading..." : "Tap to upload profile picture"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                       <div className="space-y-2 border-b border-border pb-4">
                         <div className="flex justify-between">
                           <span className="text-muted-foreground text-sm">Name:</span>
