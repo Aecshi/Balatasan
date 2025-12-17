@@ -4,25 +4,70 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { uploadProfilePicture } from "../lib/storageService";
 import { useToast } from "../hooks/use-toast";
+import ImageEditor from "./ImageEditor";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [profilePicture, setProfilePicture] = useState<string | null>(null);
+  const [imageToEdit, setImageToEdit] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const { user, logout } = useAuth();
   const { toast } = useToast();
 
-  const handleProfilePictureUpload = async (
+  const handleProfilePictureSelect = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
-    if (!file || !user?.id) return;
+    if (!file) return;
+
+    // Validate file type and size
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Error",
+        description: "Please select a valid image file",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "Error",
+        description: "File size must be less than 5MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Create preview URL for editor
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result) {
+        setImageToEdit(e.target.result as string);
+        setSelectedFile(file);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleImageSave = async (croppedBlob: Blob) => {
+    if (!user?.id) return;
 
     setUploading(true);
     try {
-      const publicUrl = await uploadProfilePicture(file, user.id);
+      // Convert blob to File
+      const croppedFile = new File(
+        [croppedBlob],
+        selectedFile?.name || "profile-picture.jpg",
+        { type: "image/jpeg" }
+      );
+
+      const publicUrl = await uploadProfilePicture(croppedFile, user.id);
       setProfilePicture(publicUrl);
+      setImageToEdit(null);
+      setSelectedFile(null);
       toast({
         title: "Success",
         description: "Profile picture uploaded successfully!",
@@ -141,7 +186,7 @@ const Navbar = () => {
                               id="profile-picture"
                               type="file"
                               accept="image/*"
-                              onChange={handleProfilePictureUpload}
+                              onChange={handleProfilePictureSelect}
                               disabled={uploading}
                               className="hidden"
                             />
@@ -275,7 +320,7 @@ const Navbar = () => {
                               id="mobile-profile-picture"
                               type="file"
                               accept="image/*"
-                              onChange={handleProfilePictureUpload}
+                              onChange={handleProfilePictureSelect}
                               disabled={uploading}
                               className="hidden"
                             />
@@ -338,6 +383,18 @@ const Navbar = () => {
           </div>
         )}
       </div>
+
+      {/* Image Editor Modal */}
+      {imageToEdit && (
+        <ImageEditor
+          imageSrc={imageToEdit}
+          onSave={handleImageSave}
+          onCancel={() => {
+            setImageToEdit(null);
+            setSelectedFile(null);
+          }}
+        />
+      )}
     </nav>
   );
 };
